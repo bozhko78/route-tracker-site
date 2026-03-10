@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RouteTracker — GPS Route Tracking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:    #08091a;
+    --navy2:   #0d0f24;
+    --navy3:   #12153a;
+    --blue:    #3387fa;
+    --blue2:   #5ca0ff;
+    --green:   #2ed558;
+    --yellow:  #ffd600;
+    --orange:  #ff8214;
+    --red:     #ff3232;
+    --white:   #f0f2ff;
+    --muted:   rgba(240,242,255,0.45);
+    --border:  rgba(255,255,255,0.07);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid bg ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(51,135,250,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(51,135,250,0.04) 1px, transparent 1px);
+    background-size: 80px 80px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6vw;
+    height: 64px;
+    background: rgba(8,9,26,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    display: flex; align-items: center; gap: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    text-decoration: none; color: var(--white);
+  }
+
+  .nav-wheel {
+    width: 32px; height: 32px;
+    position: relative;
+  }
+
+  .nav-wheel svg { width: 100%; height: 100%; }
+
+  nav a.nav-link {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    transition: color 0.2s;
+  }
+  nav a.nav-link:hover { color: var(--white); }
+
+  .nav-links { display: flex; gap: 32px; }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 120px 6vw 80px;
+    overflow: hidden;
+  }
+
+  .hero-glow {
+    position: absolute;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(51,135,250,0.15) 0%, transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* Big wheel icon */
+  .hero-icon {
+    width: 120px; height: 120px;
+    margin-bottom: 40px;
+    position: relative;
+    animation: spin-slow 20s linear infinite;
+  }
+
+  @keyframes spin-slow {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(48px, 8vw, 96px);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-bottom: 16px;
+  }
+
+  .hero h1 span { color: var(--blue2); }
+
+  .hero-sub {
+    font-size: clamp(16px, 2vw, 20px);
+    color: var(--muted);
+    max-width: 540px;
+    margin-bottom: 48px;
+  }
+
+  .speed-dots {
+    display: flex; gap: 10px; justify-content: center;
+    margin-bottom: 56px;
+  }
+  .speed-dots span {
+    width: 10px; height: 10px; border-radius: 50%;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+  .speed-dots span:nth-child(1) { background: var(--green);  animation-delay: 0s; }
+  .speed-dots span:nth-child(2) { background: var(--yellow); animation-delay: 0.2s; }
+  .speed-dots span:nth-child(3) { background: var(--orange); animation-delay: 0.4s; }
+  .speed-dots span:nth-child(4) { background: var(--red);    animation-delay: 0.6s; }
+
+  @keyframes pulse-dot {
+    0%,100% { transform: scale(1); opacity: 0.7; }
+    50%      { transform: scale(1.5); opacity: 1; }
+  }
+
+  .cta-group { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 28px;
+    border-radius: 0;  /* SHARP corners — like the icon */
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    border: none;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); }
+
+  .btn-primary {
+    background: var(--blue);
+    color: #fff;
+    box-shadow: 0 0 24px rgba(51,135,250,0.4);
+  }
+  .btn-primary:hover { box-shadow: 0 0 36px rgba(51,135,250,0.6); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--white); border-color: rgba(255,255,255,0.2); }
+
+  /* ── SECTION BASE ── */
+  section {
+    position: relative; z-index: 1;
+    padding: 100px 6vw;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--blue2);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-label::before {
+    content: '';
+    display: block;
+    width: 24px; height: 1px;
+    background: var(--blue2);
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(28px, 4vw, 48px);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+  }
+
+  .section-body {
+    color: var(--muted);
+    font-size: 16px;
+    max-width: 600px;
+    margin-bottom: 48px;
+  }
+
+  /* ── FEATURES GRID ── */
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 2px;
+    margin-top: 48px;
+  }
+
+  .feature-card {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    padding: 32px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .feature-card:hover {
+    background: var(--navy3);
+    border-color: rgba(51,135,250,0.2);
+  }
+
+  .feature-icon {
+    font-size: 28px;
+    margin-bottom: 16px;
+  }
+
+  .feature-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 17px;
+    margin-bottom: 8px;
+  }
+
+  .feature-desc {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    width: 100%; height: 1px;
+    background: var(--border);
+    margin: 0 6vw;
+    max-width: 1100px;
+  }
+
+  /* ── SUPPORT ── */
+  #support {
+    scroll-margin-top: 80px;
+  }
+
+  .support-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    margin-top: 48px;
+  }
+
+  @media (max-width: 700px) {
+    .support-grid { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+
+  .faq-item {
+    border-top: 1px solid var(--border);
+    padding: 24px 0;
+  }
+
+  .faq-q {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 10px;
+    display: flex; align-items: flex-start; gap: 12px;
+  }
+  .faq-q::before {
+    content: '//';
+    font-family: 'DM Mono', monospace;
+    color: var(--blue2);
+    font-size: 12px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  .faq-a {
+    color: var(--muted);
+    font-size: 14px;
+    padding-left: 30px;
+  }
+
+  .contact-box {
+    background: var(--navy2);
+    border: 1px solid var(--border);
+    padding: 40px;
+  }
+
+  .contact-box h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 22px;
+    margin-bottom: 12px;
+  }
+
+  .contact-box p {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 28px;
+  }
+
+  .contact-email {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--blue2);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(92,160,255,0.3);
+    padding-bottom: 2px;
+    transition: border-color 0.2s;
+  }
+  .contact-email:hover { border-color: var(--blue2); }
+
+  /* ── PRIVACY ── */
+  #privacy {
+    scroll-margin-top: 80px;
+  }
+
+  .privacy-content {
+    margin-top: 48px;
+  }
+
+  .privacy-block {
+    border-left: 2px solid var(--blue);
+    padding: 28px 32px;
+    background: var(--navy2);
+    margin-bottom: 2px;
+    transition: border-color 0.2s;
+  }
+  .privacy-block:hover { border-color: var(--blue2); }
+
+  .privacy-block-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .privacy-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    padding: 3px 8px;
+    background: rgba(46,213,88,0.12);
+    color: var(--green);
+    border: 1px solid rgba(46,213,88,0.2);
+  }
+
+  .privacy-tag.warn {
+    background: rgba(255,130,20,0.12);
+    color: var(--orange);
+    border-color: rgba(255,130,20,0.2);
+  }
+
+  .privacy-block p, .privacy-block ul {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .privacy-block ul {
+    padding-left: 20px;
+    margin-top: 8px;
+  }
+
+  .privacy-block ul li { margin-bottom: 4px; }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 6vw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    position: relative; z-index: 1;
+  }
+
+  .footer-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--muted);
+  }
+
+  .footer-copy {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: rgba(240,242,255,0.25);
+    letter-spacing: 0.06em;
+  }
+
+  /* ── SCROLL REVEAL ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">
+    <div class="nav-wheel">
+      <svg viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="16" r="14" stroke="white" stroke-width="2.5" opacity="0.9"/>
+        <circle cx="16" cy="16" r="9" stroke="#3387fa" stroke-width="1.5"/>
+        <line x1="16" y1="7" x2="16" y2="25" stroke="#3387fa" stroke-width="1.2" opacity="0.5"/>
+        <line x1="7" y1="16" x2="25" y2="16" stroke="#3387fa" stroke-width="1.2" opacity="0.5"/>
+        <line x1="9.5" y1="9.5" x2="22.5" y2="22.5" stroke="#3387fa" stroke-width="1.2" opacity="0.5"/>
+        <line x1="22.5" y1="9.5" x2="9.5" y2="22.5" stroke="#3387fa" stroke-width="1.2" opacity="0.5"/>
+        <circle cx="16" cy="16" r="3" fill="#3387fa"/>
+        <circle cx="16" cy="16" r="1.5" fill="white"/>
+      </svg>
+    </div>
+    RouteTracker
+  </a>
+  <div class="nav-links">
+    <a href="#features" class="nav-link">Features</a>
+    <a href="#support" class="nav-link">Support</a>
+    <a href="#privacy" class="nav-link">Privacy</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+
+  <div class="hero-icon">
+    <svg viewBox="0 0 120 120" fill="none">
+      <!-- Tyre -->
+      <circle cx="60" cy="60" r="54" stroke="white" stroke-width="8" opacity="0.92"/>
+      <!-- Speed arc segments -->
+      <path d="M 20 85 A 46 46 0 0 1 44 25" stroke="#2ed558" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path d="M 44 25 A 46 46 0 0 1 76 25" stroke="#ffd600" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path d="M 76 25 A 46 46 0 0 1 100 85" stroke="#ff8214" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <!-- Rim -->
+      <circle cx="60" cy="60" r="34" stroke="#3387fa" stroke-width="3.5" opacity="0.85"/>
+      <!-- Spokes -->
+      <line x1="60" y1="26" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="60" y1="94" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="26" y1="60" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="94" y1="60" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="36" y1="36" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="84" y1="84" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="84" y1="36" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <line x1="36" y1="84" x2="60" y2="60" stroke="#3387fa" stroke-width="2.5" opacity="0.5"/>
+      <!-- Hub -->
+      <circle cx="60" cy="60" r="10" fill="#3387fa"/>
+      <circle cx="60" cy="60" r="5" fill="white"/>
+      <!-- GPS pin -->
+      <circle cx="60" cy="34" r="10" fill="#3387fa"/>
+      <circle cx="60" cy="34" r="5" fill="white"/>
+      <circle cx="60" cy="34" r="2" fill="#3387fa"/>
+      <polygon points="55,42 65,42 60,54" fill="#3387fa"/>
+    </svg>
+  </div>
+
+  <h1>Route<span>Tracker</span></h1>
+  <p class="hero-sub">GPS route tracking for motorcycles and bicycles. Speed-colored maps, live stats, lock screen widget.</p>
+
+  <div class="speed-dots">
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="cta-group">
+    <a href="#support" class="btn btn-primary">Get Support</a>
+    <a href="#privacy" class="btn btn-ghost">Privacy Policy</a>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <p class="section-label reveal">What it does</p>
+  <h2 class="section-title reveal">Built for riders.</h2>
+  <p class="section-body reveal">Every feature is designed around one thing — knowing where you've been, how fast you went, and being able to replay it.</p>
+
+  <div class="features-grid">
+    <div class="feature-card reveal">
+      <div class="feature-icon">🗺️</div>
+      <div class="feature-title">Speed-colored routes</div>
+      <div class="feature-desc">Green → yellow → orange → red. Every segment colored by speed so you see exactly where you flew.</div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">🏍️</div>
+      <div class="feature-title">Motorcycle & bicycle</div>
+      <div class="feature-desc">Switch activity type in settings. The app adapts zoom levels and speed ranges to your ride.</div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">▶️</div>
+      <div class="feature-title">Route replay</div>
+      <div class="feature-desc">Replay any trip at 1×–32× speed with a moving arrow and speed-adaptive zoom. Live stats as it plays.</div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">⚡</div>
+      <div class="feature-title">Background tracking</div>
+      <div class="feature-desc">Tracks even when the screen is off or the app is killed. Trip state is restored automatically on relaunch.</div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">🔒</div>
+      <div class="feature-title">Lock screen widget</div>
+      <div class="feature-desc">Live speed and distance on your lock screen. Three widget sizes: circular, rectangular, inline.</div>
+    </div>
+    <div class="feature-card reveal">
+      <div class="feature-icon">🌍</div>
+      <div class="feature-title">6 languages</div>
+      <div class="feature-desc">English, Bulgarian, German, Spanish, Italian, French — auto-detected from your device language.</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider reveal"></div>
+
+<!-- SUPPORT -->
+<section id="support">
+  <p class="section-label reveal">Help center</p>
+  <h2 class="section-title reveal">Support</h2>
+  <p class="section-body reveal">Common questions and how to reach us.</p>
+
+  <div class="support-grid">
+    <div>
+      <div class="faq-item reveal">
+        <div class="faq-q">The app doesn't track after I kill it</div>
+        <div class="faq-a">Make sure Location permission is set to <strong>Always</strong> in Settings → RouteTracker → Location. "While Using" won't survive a kill.</div>
+      </div>
+      <div class="faq-item reveal">
+        <div class="faq-q">Timer shows 00:00:00 and doesn't move</div>
+        <div class="faq-a">Start a new trip by pressing the record button. The timer only runs while a trip is actively recording.</div>
+      </div>
+      <div class="faq-item reveal">
+        <div class="faq-q">Widget shows 0 km/h even while riding</div>
+        <div class="faq-a">The widget requires App Groups to be enabled. Make sure you've added the App Group in Xcode Signing & Capabilities for both targets, or reinstall from the App Store.</div>
+      </div>
+      <div class="faq-item reveal">
+        <div class="faq-q">How do I share a trip with a friend?</div>
+        <div class="faq-a">In the History tab, open a trip → tap the share button. This exports a .routetracker file your friend can open directly in the app.</div>
+      </div>
+      <div class="faq-item reveal">
+        <div class="faq-q">GPS accuracy seems off</div>
+        <div class="faq-a">The app filters out points with accuracy worse than 50m. Ride outside in clear sky conditions for best results. Tunnels and urban canyons will always have gaps.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="contact-box reveal">
+        <h3>Contact us</h3>
+        <p>Can't find what you're looking for? Send us an email and we'll get back to you within 48 hours.</p>
+        <a href="mailto:support@routetracker.app" class="contact-email">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="1" y="3" width="14" height="10" rx="1" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M1 4l7 5 7-5" stroke="currentColor" stroke-width="1.2"/>
+          </svg>
+          support@routetracker.app
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider reveal"></div>
+
+<!-- PRIVACY -->
+<section id="privacy">
+  <p class="section-label reveal">Legal</p>
+  <h2 class="section-title reveal">Privacy Policy</h2>
+  <p class="section-body reveal">Last updated: March 2026. RouteTracker is designed with privacy first — your data stays on your device.</p>
+
+  <div class="privacy-content">
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Data we collect
+        <span class="privacy-tag warn">Limited</span>
+      </div>
+      <p>RouteTracker collects GPS location data solely for the purpose of recording your routes. This data includes:</p>
+      <ul>
+        <li>GPS coordinates (latitude, longitude, altitude)</li>
+        <li>Speed at each recorded point</li>
+        <li>Timestamp of each point</li>
+        <li>Trip start/end times and computed statistics</li>
+      </ul>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Where your data lives
+        <span class="privacy-tag">On-device only</span>
+      </div>
+      <p>All trip data is stored exclusively on your device using iOS local storage. RouteTracker has no servers, no cloud sync, and no backend. We cannot access your data — we don't have it.</p>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Data sharing
+        <span class="privacy-tag">None</span>
+      </div>
+      <p>We do not sell, share, or transmit your location data to any third party. The only data transfer that occurs is when you explicitly choose to share a .routetracker file using the in-app share function.</p>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Location permission
+        <span class="privacy-tag warn">Required</span>
+      </div>
+      <p>RouteTracker requires location access to function. We request <em>Always</em> permission so tracking can continue when the app is in the background or restarted by iOS. Location is only accessed while a trip is active — we do not track you passively.</p>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Analytics & advertising
+        <span class="privacy-tag">None</span>
+      </div>
+      <p>RouteTracker contains no analytics SDKs, no advertising SDKs, no crash reporting that transmits data externally, and no third-party tracking of any kind.</p>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Weather data
+        <span class="privacy-tag warn">External request</span>
+      </div>
+      <p>When viewing trip details, the app optionally fetches weather data from Open-Meteo (open-meteo.com). This request includes the trip's GPS coordinates and timestamp. No personal identifiers are sent. Open-Meteo is a free, open-source weather API with its own privacy policy.</p>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">
+        Deleting your data
+        <span class="privacy-tag">Instant</span>
+      </div>
+      <p>Delete individual trips from the History tab. Delete all data by uninstalling the app. Since no data leaves your device, uninstalling is a complete and permanent deletion.</p>
+    </div>
+
+    <div class="privacy-block reveal">
+      <div class="privacy-block-title">Contact</div>
+      <p>Questions about this policy? <a href="mailto:support@routetracker.app" style="color: var(--blue2); text-decoration: none;">support@routetracker.app</a></p>
+    </div>
+
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">RouteTracker</div>
+  <div class="footer-copy">© 2026 — ALL RIGHTS RESERVED</div>
+</footer>
+
+<script>
+  // Scroll reveal
+  const els = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) {
+        setTimeout(() => e.target.classList.add('visible'), i * 60);
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  els.forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
